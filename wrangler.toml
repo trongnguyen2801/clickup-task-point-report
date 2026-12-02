@@ -1,3 +1,13 @@
-name = "san-luong-task-point"
-pages_build_output_dir = "public"
+# Cloudflare Worker + Static Assets (deploy bằng `npx wrangler deploy` hoặc kết nối GitHub trong Workers & Pages).
+# "name" phải trùng tên Worker trên Cloudflare.
+name = "clickup-task-point-report"
+main = "worker.js"
 compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[observability]
+enabled = true

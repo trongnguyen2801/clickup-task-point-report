@@ -1,4 +1,4 @@
-# Sản lượng Task Point — bản web (Cloudflare Pages)
+# Sản lượng Task Point — bản web (Cloudflare Workers)
 
 Dashboard sản lượng Task Point của space **Funlabs Team**, chạy hoàn toàn trên trình duyệt.
 
@@ -13,46 +13,34 @@ Dashboard sản lượng Task Point của space **Funlabs Team**, chạy hoàn t
 ## Cấu trúc
 
 ```
-public/                 ← toàn bộ trang web tĩnh (đây là thư mục deploy)
-  index.html, style.css, app.js
-  data-worker.js        ← tải + xử lý dữ liệu ClickUp (Web Worker)
-  config.js             ← cấu hình: space, tháng bắt đầu, tên field, chu kỳ làm mới
-  _headers              ← header bảo mật (CSP chỉ cho phép gọi api.clickup.com)
-functions/api/clickup/  ← (tuỳ chọn) proxy dùng token chung, xem mục C
-wrangler.toml
+public/            ← trang web tĩnh (index.html, style.css, app.js, data-worker.js, config.js, _headers)
+worker.js          ← Cloudflare Worker: phục vụ ./public + (tuỳ chọn) proxy /api/clickup dùng token chung
+wrangler.toml      ← cấu hình Worker (name phải trùng tên Worker trên Cloudflare)
 ```
 
-## Cách deploy
+## Deploy (Cloudflare Workers + Static Assets)
 
-### A. Kéo-thả trên dashboard (nhanh nhất)
-1. Vào https://dash.cloudflare.com → **Workers & Pages** → **Create** → tab **Pages** → **Upload assets**.
-2. Đặt tên project (vd `san-luong-task-point`) → kéo **thư mục `public`** vào → **Deploy**.
-3. Mở link `https://san-luong-task-point.pages.dev` → bấm **⚙︎ Token** → dán ClickUp API token → **Kết nối**.
+### Qua GitHub (khuyên dùng — push là tự deploy)
+1. Cloudflare → **Workers & Pages** → **Create** → **Import a repository** → chọn `clickup-task-point-report`.
+2. Đặt **Project name** = `clickup-task-point-report` (trùng `name` trong `wrangler.toml`).
+   Build command: *để trống* · Deploy command: `npx wrangler deploy` (mặc định).
+3. **Deploy** → mở link `https://clickup-task-point-report.<tài-khoản>.workers.dev` → **⚙︎ Token** → dán ClickUp token.
 
-Mỗi người dùng tự nhập token của mình; token chỉ lưu trong trình duyệt của họ và chỉ được gửi tới `api.clickup.com`.
-Cập nhật bản mới: vào project → **Create deployment** → kéo lại thư mục `public`.
+Mỗi lần push lên `main`, Cloudflare tự build và deploy lại.
 
-### B. Dùng Wrangler CLI (có máy cài Node.js)
+### Bằng dòng lệnh
 ```bash
-cd san-luong-web
 npx wrangler login
-npx wrangler pages deploy          # lần đầu sẽ hỏi tạo project
+npx wrangler deploy
 ```
 
-### B2. Deploy tự động qua GitHub (khuyên dùng)
-1. Cloudflare → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → chọn repo `clickup-task-point-report`.
-2. Build settings: **Framework preset** = None, **Build command** = *(để trống)*, **Build output directory** = `public`.
-3. **Save and Deploy**. Từ nay mỗi lần push lên nhánh `main`, Cloudflare tự deploy lại (thư mục `functions/` cũng được deploy).
+### (Tuỳ chọn) Token chung — người xem không cần nhập token
+1. Worker → **Settings → Variables and Secrets** → **Add** → kiểu **Secret**, tên `CLICKUP_TOKEN`, dán token tài khoản dùng chung.
+2. ⚠️ **Bắt buộc** bật **Cloudflare Access**: Worker → Settings → Domains & Routes → bật Access cho `workers.dev`
+   (hoặc Zero Trust → Access → Applications), chỉ cho phép email công ty. Nếu không, ai có link cũng xem được dữ liệu.
 
-### C. (Tuỳ chọn) Token chung — người xem không cần nhập token
-Dùng được với cách **B** hoặc **B2** (cần Pages Function). Với B2: project → Settings → Variables and Secrets → thêm secret `CLICKUP_TOKEN`, rồi deploy lại.
-```bash
-npx wrangler pages secret put CLICKUP_TOKEN      # dán token của tài khoản dùng chung
-npx wrangler pages deploy
-```
-⚠️ **Bắt buộc** bật **Cloudflare Access** (Zero Trust → Access → Applications → Add → Self-hosted,
-nhập domain `*.pages.dev` của project, cho phép email `@công-ty`), nếu không ai có link cũng xem được dữ liệu.
-Proxy chỉ cho phép đọc 4 loại endpoint tool cần, và cache tại edge 60 giây (đổi bằng biến `EDGE_CACHE_SECONDS`).
+Proxy chỉ cho phép đọc 4 loại endpoint tool cần và cache tại edge 60 giây khi chạy trên domain riêng
+(biến `EDGE_CACHE_SECONDS`). Chỉ request `/api/*` mới chạy Worker; file tĩnh được phục vụ trực tiếp, miễn phí.
 
 ## Cách tính
 - **Tháng** = list "Tháng N" trong folder "Qx-YYYY". **Version** = task cấp cao nhất trong list.
