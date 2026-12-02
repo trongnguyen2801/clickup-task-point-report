@@ -37,6 +37,7 @@ code { font-size: 12px; background: var(--grid); padding: 1px 4px; border-radius
 /* header */
 .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; }
+.brand .logo { border-radius: 8px; display: block; }
 .brand h1 { font-size: 18px; margin: 0; line-height: 1.2; }
 .sub { color: var(--text2); font-size: 12px; }
 .sync { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text2); }
