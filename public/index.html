@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="app-id" content="funlabs-san-luong-task-point">
+<title>Sản lượng Task Point — Funlabs</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="28" height="28">
+    <div>
+      <h1>Sản lượng Task Point</h1>
+      <div class="sub" id="meta">Funlabs Team</div>
+    </div>
+  </div>
+  <div class="sync">
+    <span class="dot" id="syncDot" aria-hidden="true"></span>
+    <span id="syncText">Chưa kết nối</span>
+    <button id="btnRefresh" class="ghost" title="Tải lại dữ liệu mới nhất từ ClickUp">↻ Làm mới</button>
+    <button id="btnSettings" class="ghost" title="Token ClickUp">⚙︎ Token</button>
+  </div>
+  <div class="progress" id="progress" hidden><i id="progressBar"></i></div>
+</header>
+
+<dialog id="dlgToken">
+  <form method="dialog" id="formToken">
+    <h2>Kết nối ClickUp</h2>
+    <p class="muted">Dán <b>API token cá nhân</b> (bắt đầu bằng <code>pk_</code>). Lấy ở ClickUp → ảnh đại diện → Settings → Apps → API Token.
+      Token chỉ lưu trong trình duyệt này và chỉ được gửi tới ClickUp.</p>
+    <label class="fld">API token<input type="password" id="token" placeholder="pk_..." autocomplete="off" spellcheck="false"></label>
+    <label class="inline"><input type="checkbox" id="remember" checked> Ghi nhớ trên trình duyệt này</label>
+    <div class="err" id="tokenErr"></div>
+    <div class="actions">
+      <button type="button" class="ghost" id="btnForget">Xoá token & dữ liệu đã lưu</button>
+      <span class="grow"></span>
+      <button type="button" class="ghost" id="btnCancel">Đóng</button>
+      <button type="submit" class="primary" id="btnConnect">Kết nối</button>
+    </div>
+  </form>
+</dialog>
+
+<nav class="filters" id="filters" hidden>
+  <div class="fld months-fld">Tháng<div class="chips" id="monthChips" role="group" aria-label="Chọn tháng"></div></div>
+  <label class="fld">Người<select id="fPerson"></select></label>
+  <label class="fld">Funlabs_Project ID<select id="fPid"></select></label>
+  <label class="fld">Version<select id="fVer"></select></label>
+  <label class="fld">Tìm task<input type="search" id="fText" placeholder="tên task..."></label>
+  <div class="toggles">
+    <label class="inline"><input type="checkbox" id="fDone"> Chỉ task Done</label>
+    <label class="inline"><input type="checkbox" id="fSplit"> Chia đều khi nhiều người</label>
+    <label class="inline"><input type="checkbox" id="fEx"> Tính cả Canceled/Rejected</label>
+  </div>
+  <button class="ghost" id="btnReset">Xoá lọc</button>
+  <button class="ghost" id="btnCsv" title="Xuất các task đang lọc ra CSV (mở bằng Excel/Google Sheets)">⤓ CSV</button>
+</nav>
+
+<main id="main">
+  <section class="empty" id="empty">
+    <h2>Chưa có dữ liệu</h2>
+    <p class="muted">Bấm <b>⚙︎ Token</b> để kết nối ClickUp. Tool tự tìm các list "Tháng N" trong space <b>Funlabs Team</b> và cập nhật khi có tháng mới.</p>
+    <button class="primary" id="btnStart">Kết nối ClickUp</button>
+  </section>
+
+  <div id="dash" hidden>
+    <div class="tiles" id="tiles"></div>
+
+    <div class="grid2">
+      <section class="card">
+        <header><h2>Sản lượng theo tháng</h2><small>bấm cột để lọc tháng</small></header>
+        <div class="legend" id="legTrend"></div>
+        <div class="cols" id="cTrend"></div>
+      </section>
+      <section class="card">
+        <header><h2>Bản đồ nhiệt</h2>
+          <div class="seg" id="segHeat" role="tablist">
+            <button data-v="month" class="on">Người × Tháng</button><button data-v="pid">Người × Project</button>
+          </div></header>
+        <div class="heat-wrap"><table class="heat" id="cHeat"></table></div>
+        <div class="ramp" id="heatRamp"></div>
+      </section>
+    </div>
+
+    <div class="grid2">
+      <section class="card">
+        <header><h2>Sản lượng theo người</h2>
+          <div class="seg" id="segColor" role="tablist">
+            <span class="muted seg-lbl">Tô màu:</span>
+            <button data-v="month" class="on">Tháng</button><button data-v="pid">Project ID</button><button data-v="status">Trạng thái</button>
+          </div></header>
+        <div class="legend" id="legPeople"></div>
+        <div class="hb" id="cPeople"></div>
+      </section>
+      <section class="card">
+        <header><h2>Theo Funlabs_Project ID</h2><small>mỗi task tính một lần</small></header>
+        <div class="hb" id="cPid"></div>
+        <header class="mt"><h2>Theo Version</h2><small id="verNote"></small></header>
+        <div class="hb" id="cVer"></div>
+      </section>
+    </div>
+
+    <section class="card scroll">
+      <header><h2>Bảng sản lượng theo người</h2><small>bấm tiêu đề cột để sắp xếp · bấm dòng để lọc</small></header>
+      <table class="tbl" id="tPeople"></table>
+    </section>
+
+    <section class="card scroll">
+      <header><h2>Task</h2>
+        <div class="seg" id="segTask" role="tablist">
+          <button data-v="pt" class="on" id="tabPt">Có điểm</button><button data-v="no" id="tabNo">Không có điểm</button><button data-v="warn" id="tabWarn" hidden>Cảnh báo</button>
+        </div></header>
+      <p class="muted small" id="taskNote"></p>
+      <table class="tbl" id="tTask"></table>
+      <div class="more"><button class="ghost" id="btnMore" hidden>Xem thêm</button></div>
+    </section>
+    <p class="foot muted">Sản lượng = tổng Task Point của task giao cho người đó. Version = task cấp cao nhất trong list tháng.
+      Task không điểm không tính task version và task cha chỉ để nhóm (đã có task con chấm điểm).</p>
+  </div>
+</main>
+<div id="tip" role="tooltip"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
